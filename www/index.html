@@ -89,6 +89,7 @@ nav .ico{font-size:19px;line-height:1}
   <button class="ib" id="backBtn" title="清单列表">☰</button>
   <h1 id="viewTitle">今天</h1>
   <span class="chip off" id="chip">离线</span>
+  <button class="ib" id="setBtn" title="设置">⚙</button>
   <button class="ib" id="syncBtn" title="同步">⟳</button>
 </header>
 <div class="content">
@@ -230,8 +231,34 @@ function renderList(l){
   document.getElementById('fab').style.display='grid';
   document.getElementById('backBtn').style.display='grid';
 }
+function renderSetup(){
+  document.getElementById('viewTitle').textContent='连接你的 NAS';
+  document.getElementById('backBtn').style.display='none';
+  document.getElementById('fab').style.display='none';
+  document.getElementById('pills').innerHTML='';
+  document.getElementById('nav').innerHTML='';
+  document.getElementById('list').innerHTML=
+    '<div style="padding:8px 4px 0">'+
+    '<div style="font-size:13.5px;color:var(--muted);line-height:1.7;margin-bottom:14px">'+
+      '填上你自己 NAS 的地址（含端口），点保存后会从服务器把清单拉下来。<br>'+
+      '比如 <b>http://192.168.31.9:18090</b>，端口按你部署时改的数字填。'+
+    '</div>'+
+    '<div class="field"><label>服务器地址</label><input id="setupUrl" placeholder="http://192.168.1.10:18090" value="'+esc(S.settings.serverUrl)+'"></div>'+
+    '<div class="field"><label>访问口令（服务端没设置就留空）</label><input id="setupToken" type="password" value="'+esc(S.settings.token)+'"></div>'+
+    '<button class="btn" id="setupOk">保存并同步</button>'+
+    '<div class="hint">地址只保存在这台手机上。以后想换服务器，点右上角 ⚙ 就能改。</div>'+
+    '</div>';
+  document.getElementById('setupOk').onclick=()=>{
+    const u=(document.getElementById('setupUrl').value||'').trim();
+    if(!u){toast('先填地址');return}
+    S.settings.serverUrl=u.replace(/\/$/,'');
+    S.settings.token=(document.getElementById('setupToken').value||'').trim();
+    save(false);sync();
+  };
+}
 function render(){
   chip();
+  if(!S.settings.serverUrl){renderSetup();return}
   const navs=[['today','今天','◉'],['home','清单','☰'],['completed','已完成','✓'],['habits','习惯','✦']];
   document.getElementById('nav').innerHTML=navs.map(x=>'<button data-view="'+x[0]+'" class="'+((view===x[0])||(x[0]==='home'&&(view.startsWith('list:')||view.startsWith('folder:')))?'on':'')+'"><span class="ico">'+x[2]+'</span>'+x[1]+'</button>').join('');
   if(view==='home'){renderHome();return}
@@ -315,7 +342,7 @@ function openSettings(){
   document.getElementById('sheet').innerHTML='<h2>设置</h2>'+
     '<div class="field"><label>NAS 地址（家里 WiFi 下用）</label><input id="u" placeholder="http://192.168.31.9:18090" value="'+esc(S.settings.serverUrl)+'"></div>'+
     '<div class="field"><label>访问口令（可选）</label><input id="k" type="password" value="'+esc(S.settings.token)+'"></div>'+
-    '<div class="hint">第一次在家连上 WiFi 时填 NAS 地址并同步，任务会拉到手机。之后出门断网也能勾选，回家点右上角 ⟳ 同步一次即可。</div>'+
+    '<div class="hint">地址格式 http://IP:端口，例如 http://192.168.31.9:18090。发给别人时，对方把这里改成他自己 NAS 的地址即可。出门断网也能勾选，回家点右上角 ⟳ 同步一次。</div>'+
     '<button class="btn" id="ok">保存并同步</button><button class="btn ghost" id="ns">新建分组</button>';
   document.getElementById('mask').classList.add('show');
   document.getElementById('ok').onclick=()=>{S.settings.serverUrl=document.getElementById('u').value.trim();S.settings.token=document.getElementById('k').value.trim();save(false);close();sync()};
@@ -358,6 +385,7 @@ document.addEventListener('click',e=>{
 });
 document.getElementById('fab').onclick=()=>{const s=(S.ui&&S.ui.curSec&&view.startsWith('list:'))?S.ui.curSec[view.slice(5)]:null;openAdd(s||null)};
 document.getElementById('syncBtn').onclick=()=>sync();
+document.getElementById('setBtn').onclick=openSettings;
 document.getElementById('backBtn').onclick=()=>{view='home';render()};
 document.getElementById('mask').onclick=e=>{if(e.target.id==='mask')close()};
 render();
