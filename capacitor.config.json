@@ -1,0 +1,8 @@
+{
+  "appId": "com.qingdan.app",
+  "appName": "Qingdan",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}
