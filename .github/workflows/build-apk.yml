@@ -23,13 +23,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Ensure SDK 34 and build tools
+      - name: Prepare Android SDK (runner preinstalled)
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          AH="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKBIN=$(dirname "$(find "$AH/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -1)")
+          if [ ! -x "$SDKBIN/sdkmanager" ]; then
+            echo "sdkmanager not found under $AH"
+            find "$AH" -maxdepth 4 -name sdkmanager 2>/dev/null
+            exit 1
+          fi
+          echo "sdkmanager: $SDKBIN/sdkmanager"
+          echo "$SDKBIN" >> $GITHUB_PATH
+          echo "$AH/platform-tools" >> $GITHUB_PATH
+          yes | "$SDKBIN/sdkmanager" --licenses > /dev/null || true
+          "$SDKBIN/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+          "$SDKBIN/sdkmanager" --list_installed 2>/dev/null | grep -E "android-34|34\.0\.0" || true
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
