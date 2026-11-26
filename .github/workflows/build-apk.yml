@@ -45,6 +45,17 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Apply custom launcher icon
+        run: |
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            RES=android/app/src/main/res/mipmap-$d
+            mkdir -p "$RES"
+            cp icons/ic_launcher_$d.png "$RES/ic_launcher.png"
+            cp icons/ic_launcher_$d.png "$RES/ic_launcher_round.png"
+          done
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          ls android/app/src/main/res | grep mipmap
+
       - name: Enable cleartext HTTP to NAS
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml

@@ -1,6 +1,6 @@
 {
   "appId": "com.qingdan.app",
-  "appName": "Qingdan",
+  "appName": "清单",
   "webDir": "www",
   "android": {
     "allowMixedContent": true
