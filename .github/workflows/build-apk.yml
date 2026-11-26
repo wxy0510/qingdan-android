@@ -26,6 +26,11 @@ jobs:
       - name: Install Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Ensure SDK 34 and build tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
@@ -35,7 +40,7 @@ jobs:
       - name: Enable cleartext HTTP to NAS
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
-          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$MANIFEST"
+          sed -i 's/<application/<application android:usesCleartextTraffic="true" /' "$MANIFEST"
           grep -n "usesCleartextTraffic" "$MANIFEST"
 
       - name: Sync web assets
