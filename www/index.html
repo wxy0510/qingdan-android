@@ -165,9 +165,10 @@ function chip(){const c=document.getElementById('chip'),n=Object.keys(S.dirty).l
 function diff(d){if(!d)return null;return Math.round((new Date(d+'T00:00:00')-new Date(TODAY()+'T00:00:00'))/86400000)}
 function due(d){const n=diff(d);if(n===null)return'';if(n<0)return'<span class="tag over">逾期'+(-n)+'天</span>';if(n===0)return'<span class="tag soon">今天</span>';if(n===1)return'<span class="tag soon">明天</span>';return'<span class="tag">'+d.slice(5).replace('-','/')+'</span>'}
 function streak(a){const s=new Set(a||[]);let d=new Date(TODAY()+'T00:00:00');if(!s.has(TODAY()))d.setDate(d.getDate()-1);let n=0;while(s.has(d.toLocaleDateString('sv-SE'))){n++;d.setDate(d.getDate()-1)}return n}
-function realLists(){return S.lists.filter(l=>!l.deleted&&!l.trashed&&!l.isFolder)}
-function folders(){return S.lists.filter(l=>!l.deleted&&!l.trashed&&l.isFolder)}
-function hiddenIds(){return new Set(S.lists.filter(l=>l.deleted||l.trashed||l.isFolder).map(l=>l.id))}
+function profile(){return S.lists.find(l=>l.id==='__profile__'&&!l.deleted)||{id:'__profile__',isMeta:true,name:'',avatar:'',updatedAt:0}}
+function realLists(){return S.lists.filter(l=>!l.deleted&&!l.trashed&&!l.isFolder&&!l.isMeta)}
+function folders(){return S.lists.filter(l=>!l.deleted&&!l.trashed&&l.isFolder&&!l.isMeta)}
+function hiddenIds(){return new Set(S.lists.filter(l=>l.deleted||l.trashed||l.isFolder||l.isMeta).map(l=>l.id))}
 function active(){const hid=hiddenIds();return S.tasks.filter(t=>!t.deleted&&!hid.has(t.listId))}
 function secsOf(l){const out=[...(l.sections||[])];for(const t of S.tasks){if(!t.deleted&&t.listId===l.id&&t.sec&&!out.includes(t.sec))out.push(t.sec)}return out}
 function taskHTML(t){
@@ -190,7 +191,11 @@ function habitHTML(t){
 function renderHome(){
   const a=active();
   const undone=id=>a.filter(t=>t.listId===id&&!t.done).length;
-  let html='<div class="row" data-view="today"><span class="ico">◉</span><span class="name">今天</span><span class="cnt">'+a.filter(t=>!t.done&&t.kind!=='habit'&&diff(t.dueDate)!==null&&diff(t.dueDate)<=0).length+'</span></div>';
+  const pf=profile();
+  let html='<div class="row" data-act="profile" style="border-bottom:0;padding:16px 12px 10px">'+
+    '<span class="ico">'+(pf.avatar?'<img src="'+pf.avatar+'" style="width:40px;height:40px;border-radius:14px;object-fit:cover">':'<span style="display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:var(--rowline);font-size:19px">👤</span>')+'</span>'+
+    '<span class="name" style="font-weight:700;font-size:17px">'+esc(pf.name||'我的清单')+'</span><span class="arrow">编辑 ›</span></div>';
+  html+='<div class="row" data-view="today"><span class="ico">◉</span><span class="name">今天</span><span class="cnt">'+a.filter(t=>!t.done&&t.kind!=='habit'&&diff(t.dueDate)!==null&&diff(t.dueDate)<=0).length+'</span></div>';
   html+='<div class="row" data-view="completed"><span class="ico">✓</span><span class="name">已完成</span><span class="cnt">'+a.filter(t=>t.done).length+'</span></div>';
   const fl=folders();
   const loose=realLists().filter(l=>!l.folderId||!fl.some(f=>f.id===l.folderId));
@@ -338,6 +343,39 @@ function openAdd(sec){
     save();close();
   };
 }
+function openProfile(){
+  const p=profile();
+  document.getElementById('sheet').innerHTML='<h2>头像与昵称</h2>'+
+    '<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px">'+
+      '<img id="pvImg" src="'+(p.avatar||'')+'" style="width:66px;height:66px;border-radius:20px;object-fit:cover;display:'+(p.avatar?'block':'none')+';background:var(--bg)">'+
+      '<div id="pvPh" style="width:66px;height:66px;border-radius:20px;background:var(--bg);display:'+(p.avatar?'none':'grid')+';place-items:center;font-size:26px;color:var(--muted)">👤</div>'+
+      '<label style="display:inline-block;padding:10px 14px;border-radius:10px;background:var(--rowline);color:var(--ink);font-size:13px">选择图片<input id="avFile" type="file" accept="image/*" style="display:none"></label>'+
+    '</div>'+
+    '<div class="field"><label>昵称</label><input id="pvName" value="'+esc(p.name||'')+'" placeholder="显示在清单页顶部"></div>'+
+    '<button class="btn" id="pvSave">保存</button>';
+  document.getElementById('mask').classList.add('show');
+  let dataUrl=p.avatar||'';
+  document.getElementById('avFile').onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const img=new Image();
+    img.onload=()=>{
+      const S0=160,cv=document.createElement('canvas');cv.width=S0;cv.height=S0;
+      const side=Math.min(img.width,img.height);
+      cv.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,S0,S0);
+      dataUrl=cv.toDataURL('image/jpeg',0.86);
+      const im=document.getElementById('pvImg');im.src=dataUrl;im.style.display='block';
+      document.getElementById('pvPh').style.display='none';
+    };
+    img.src=URL.createObjectURL(f);
+  };
+  document.getElementById('pvSave').onclick=()=>{
+    let ent=S.lists.find(l=>l.id==='__profile__');
+    if(!ent){ent={id:'__profile__',isMeta:true,name:'',avatar:'',updatedAt:0,deleted:false};S.lists.push(ent)}
+    ent.name=(document.getElementById('pvName').value||'').trim();
+    ent.avatar=dataUrl;ent.deleted=false;
+    mark(ent,'list');save();close();toast('已保存，点 ⟳ 同步到其他端');
+  };
+}
 function openSettings(){
   document.getElementById('sheet').innerHTML='<h2>设置</h2>'+
     '<div class="field"><label>NAS 地址（家里 WiFi 下用）</label><input id="u" placeholder="http://192.168.31.9:18090" value="'+esc(S.settings.serverUrl)+'"></div>'+
@@ -365,6 +403,8 @@ function openNewSec(){
   };
 }
 document.addEventListener('click',e=>{
+  const pf=e.target.closest('[data-act="profile"]');
+  if(pf){openProfile();return}
   const sec=e.target.closest('[data-sec]');
   if(sec){if(view.startsWith('list:')){S.ui=S.ui||{};S.ui.curSec=S.ui.curSec||{};S.ui.curSec[view.slice(5)]=sec.dataset.sec;save();}return}
   const v=e.target.closest('[data-view]');if(v){view=v.dataset.view;render();return}
